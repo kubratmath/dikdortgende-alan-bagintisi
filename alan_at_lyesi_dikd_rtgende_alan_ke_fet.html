@@ -1,0 +1,696 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Alan Atölyesi – Dikdörtgende Alanı Keşfet</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Fredoka & Nunito -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@700;800&display=swap" rel="stylesheet">
+    <!-- Tone.js (ses efektleri için - dış URL yok) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+
+    <style>
+        /* Neo-brutalist, Retro-Pop ve Kareli Matematik Defteri Estetiği */
+        :root {
+            --ink: #1e293b;
+            --paper: #fdfaf0;
+            --grid-line: rgba(56, 189, 248, 0.2);
+            --grid-line-bold: rgba(56, 189, 248, 0.36);
+            --yellow: #fde047;
+            --mint: #86efac;
+            --purple: #d8b4fe;
+            --orange: #fb923c;
+            --blue: #93c5fd;
+        }
+
+        body {
+            font-family: 'Nunito', sans-serif;
+            color: var(--ink);
+            background-color: var(--paper);
+            background-image:
+                linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+                linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px),
+                linear-gradient(to right, var(--grid-line-bold) 1px, transparent 1px),
+                linear-gradient(to bottom, var(--grid-line-bold) 1px, transparent 1px);
+            background-size: 24px 24px, 24px 24px, 120px 120px, 120px 120px;
+            min-height: 100vh;
+            overflow-x: hidden;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+        }
+
+        .font-display {
+            font-family: 'Fredoka', sans-serif;
+        }
+
+        /* Kalın kenarlık & sert gölge */
+        .nb-card {
+            border: 3px solid var(--ink);
+            box-shadow: 5px 5px 0px var(--ink);
+            border-radius: 16px;
+            background-color: #ffffff;
+        }
+
+        .nb-btn {
+            border: 2.5px solid var(--ink);
+            box-shadow: 3px 3px 0px var(--ink);
+            border-radius: 12px;
+            font-family: 'Fredoka', sans-serif;
+            font-weight: 600;
+            transition: transform 0.1s ease, box-shadow 0.1s ease, background-color 0.15s ease;
+            cursor: pointer;
+            touch-action: manipulation;
+        }
+
+        .nb-btn:hover:not(:disabled) {
+            transform: translate(-1px, -1px);
+            box-shadow: 4px 4px 0px var(--ink);
+        }
+
+        .nb-btn:active:not(:disabled) {
+            transform: translate(2px, 2px);
+            box-shadow: 1px 1px 0px var(--ink);
+        }
+
+        .nb-btn:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+            box-shadow: 1px 1px 0px var(--ink);
+        }
+
+        /* Şerit oluşturma kareleri */
+        .unit-slot {
+            border: 2.5px dashed #94a3b8;
+            background-color: #f8fafc;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: 'Fredoka', sans-serif;
+            font-weight: 700;
+            color: #94a3b8;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+
+        .unit-slot:hover {
+            border-color: var(--ink);
+            background-color: #f1f5f9;
+        }
+
+        .unit-filled {
+            border: 2.5px solid var(--ink);
+            color: var(--ink);
+            box-shadow: 2px 2px 0px var(--ink);
+        }
+
+        /* Hazır parlayan sürüklenebilir şerit */
+        @keyframes ready-glow {
+            0%, 100% { box-shadow: 4px 4px 0px var(--ink), 0 0 0 0 rgba(168, 85, 247, 0.5); }
+            50% { box-shadow: 4px 4px 0px var(--ink), 0 0 0 7px rgba(168, 85, 247, 0.25); }
+        }
+
+        @keyframes ready-glow-orange {
+            0%, 100% { box-shadow: 4px 4px 0px var(--ink), 0 0 0 0 rgba(251, 146, 60, 0.55); }
+            50% { box-shadow: 4px 4px 0px var(--ink), 0 0 0 7px rgba(251, 146, 60, 0.25); }
+        }
+
+        .strip-ready-col {
+            animation: ready-glow 1.5s infinite ease-in-out;
+            cursor: grab;
+            touch-action: none;
+        }
+
+        .strip-ready-row {
+            animation: ready-glow-orange 1.5s infinite ease-in-out;
+            cursor: grab;
+            touch-action: none;
+        }
+
+        .strip-ready-col:active, .strip-ready-row:active {
+            cursor: grabbing;
+        }
+
+        /* Sürüklenen hayalet eleman */
+        .drag-ghost {
+            position: fixed;
+            pointer-events: none;
+            z-index: 9999;
+            opacity: 0.92;
+            transform: scale(1.04);
+            filter: drop-shadow(5px 5px 0px rgba(30, 41, 59, 0.4));
+        }
+
+        /* Hedef ızgara manyetik vurgusu */
+        .slot-highlight-col {
+            background-color: rgba(216, 180, 254, 0.72) !important;
+            outline: 2.5px dashed #7e22ce;
+            outline-offset: -2.5px;
+            z-index: 5;
+        }
+
+        .slot-highlight-row {
+            background-color: rgba(253, 186, 116, 0.78) !important;
+            outline: 2.5px dashed #c2410c;
+            outline-offset: -2.5px;
+            z-index: 5;
+        }
+
+        /* Yerleşme animasyonu */
+        @keyframes pop-in {
+            0% { transform: scale(0.8); opacity: 0.4; }
+            70% { transform: scale(1.05); }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .animate-pop {
+            animation: pop-in 0.22s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+        }
+
+        /* Konfeti animasyonu */
+        @keyframes confetti-fall {
+            0% { transform: translateY(-10vh) rotate(0deg); opacity: 1; }
+            100% { transform: translateY(105vh) rotate(720deg); opacity: 0; }
+        }
+        .confetti {
+            position: fixed;
+            width: 11px;
+            height: 11px;
+            border: 2px solid var(--ink);
+            z-index: 10000;
+            pointer-events: none;
+            animation: confetti-fall 2.6s linear forwards;
+        }
+    </style>
+</head>
+<body class="p-3 sm:p-5">
+
+    <div class="max-w-5xl mx-auto space-y-4">
+
+        <!-- 1. ÜST SARI BAŞLIK BARI -->
+        <header class="nb-card bg-[#fde047] px-4 py-3.5 sm:px-5 sm:py-4 flex flex-col sm:flex-row items-center justify-between gap-3">
+            <!-- Sol: İkon + Başlık + Alt Başlık -->
+            <div class="flex items-center gap-3">
+                <div class="w-12 h-12 bg-white border-[3px] border-[#1e293b] rounded-xl shadow-[3px_3px_0_#1e293b] flex items-center justify-center shrink-0">
+                    <!-- Inline SVG Grid İkonu -->
+                    <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
+                        <rect x="2" y="2" width="24" height="24" rx="3" fill="#86efac" stroke="#1e293b" stroke-width="2.5"/>
+                        <line x1="10" y1="2" x2="10" y2="26" stroke="#1e293b" stroke-width="2.2"/>
+                        <line x1="18" y1="2" x2="18" y2="26" stroke="#1e293b" stroke-width="2.2"/>
+                        <line x1="2" y1="10" x2="26" y2="10" stroke="#1e293b" stroke-width="2.2"/>
+                        <line x1="2" y1="18" x2="26" y2="18" stroke="#1e293b" stroke-width="2.2"/>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="font-display text-2xl sm:text-3xl font-bold leading-none text-[#1e293b]">
+                        Alan Atölyesi
+                    </h1>
+                    <p class="text-xs sm:text-sm font-bold text-[#334155] mt-0.5">
+                        Dikdörtgende Alanı Keşfet
+                    </p>
+                </div>
+            </div>
+
+            <!-- Sağ: Mod Seçici (Sütunlarla / Satırlarla) -->
+            <div class="flex items-center gap-2">
+                <button id="btn-mode-col" onclick="setMode('col')" class="nb-btn px-4 py-2 text-sm sm:text-base bg-[#d8b4fe] flex items-center gap-2">
+                    <span class="w-2.5 h-4 bg-[#7e22ce] border-2 border-[#1e293b] rounded-[3px]"></span>
+                    Sütunlarla
+                </button>
+                <button id="btn-mode-row" onclick="setMode('row')" class="nb-btn px-4 py-2 text-sm sm:text-base bg-white flex items-center gap-2">
+                    <span class="w-4 h-2.5 bg-[#ea580c] border-2 border-[#1e293b] rounded-[3px]"></span>
+                    Satırlarla
+                </button>
+            </div>
+        </header>
+
+        <!-- 2. MİNİMAL KONTROL SATIRI (Boyut Seçimi & Sıfırla) -->
+        <div class="flex flex-wrap items-center justify-between gap-2 px-1">
+            <div class="flex flex-wrap items-center gap-1.5 sm:gap-2" id="dim-buttons">
+                <button data-dim="3x5" onclick="setDimensions(3, 5)" class="nb-btn px-3 py-1.5 text-xs sm:text-sm bg-white">3×5</button>
+                <button data-dim="4x6" onclick="setDimensions(4, 6)" class="nb-btn px-3 py-1.5 text-xs sm:text-sm bg-white">4×6</button>
+                <button data-dim="5x8" onclick="setDimensions(5, 8)" class="nb-btn px-3 py-1.5 text-xs sm:text-sm bg-[#93c5fd]">5×8</button>
+                <button data-dim="4x4" onclick="setDimensions(4, 4)" class="nb-btn px-3 py-1.5 text-xs sm:text-sm bg-white">4×4</button>
+                <button data-dim="6x7" onclick="setDimensions(6, 7)" class="nb-btn px-3 py-1.5 text-xs sm:text-sm bg-white">6×7</button>
+            </div>
+
+            <button onclick="resetAll()" class="nb-btn px-3.5 py-1.5 text-xs sm:text-sm bg-[#fecaca] flex items-center gap-1">
+                ↺ Sıfırla
+            </button>
+        </div>
+
+        <!-- 3. ANA ÇALIŞMA ALANI -->
+        <main class="grid grid-cols-1 md:grid-cols-12 gap-4 sm:gap-5 items-stretch">
+
+            <!-- SOL PANEL: Şerit Oluştur -->
+            <section class="md:col-span-5 nb-card p-4 sm:p-5 flex flex-col justify-between gap-4 bg-[#fefce8]">
+                <!-- Üst Başlık ve Sayaç -->
+                <div class="flex items-center justify-between border-b-[2.5px] border-[#1e293b] pb-2">
+                    <h2 id="builder-title" class="font-display text-lg font-bold">Şerit Oluştur</h2>
+                    <span id="builder-badge" class="px-2.5 py-0.5 text-xs font-bold bg-white border-2 border-[#1e293b] rounded-full">
+                        0 / 5
+                    </span>
+                </div>
+
+                <!-- Orta Alan: Birim Kare Yuvaları / Hazır Şerit -->
+                <div class="flex-1 min-h-[190px] bg-white border-[2.5px] border-dashed border-[#1e293b] rounded-xl p-4 flex flex-col items-center justify-center gap-3 relative overflow-x-auto">
+                    <!-- Hazır Etiketi -->
+                    <div id="ready-pill" class="hidden px-3 py-0.5 text-xs font-bold rounded-full border-2 border-[#1e293b] bg-[#fde047] animate-pop">
+                        Sürükle!
+                    </div>
+
+                    <!-- Şerit Yuvaları -->
+                    <div id="strip-container" class="flex items-center justify-center gap-1 p-1.5 rounded-xl transition-all">
+                        <!-- JS ile doldurulur -->
+                    </div>
+                </div>
+
+                <!-- Alt Butonlar -->
+                <div class="flex items-center justify-center gap-2.5">
+                    <button id="btn-add-unit" onclick="addUnit()" class="nb-btn flex-1 py-2.5 text-base bg-[#86efac]">
+                        + Birim Kare
+                    </button>
+                    <button id="btn-remove-unit" onclick="removeUnit()" class="nb-btn px-4 py-2.5 text-base bg-white">
+                        −
+                    </button>
+                    <button id="btn-quick-place" onclick="quickPlace()" class="hidden nb-btn flex-1 py-2.5 text-base bg-[#86efac]">
+                        + Ekle
+                    </button>
+                </div>
+            </section>
+
+            <!-- SAĞ PANEL: Hedef Dikdörtgen Izgarası -->
+            <section class="md:col-span-7 nb-card p-4 sm:p-5 flex flex-col justify-between gap-4 bg-white">
+                <!-- Üst Başlık ve Alan Rozeti -->
+                <div class="flex items-center justify-between border-b-[2.5px] border-[#1e293b] pb-2">
+                    <h2 class="font-display text-lg font-bold">Oyun Alanı</h2>
+                    <span id="area-badge" class="font-display font-bold text-sm sm:text-base px-3 py-0.5 bg-[#86efac] border-2 border-[#1e293b] rounded-full">
+                        0 birimkare
+                    </span>
+                </div>
+
+                <!-- Orta Alan: Izgara ve Kenar Etiketleri -->
+                <div class="flex-1 flex flex-col items-center justify-center p-2 sm:p-3 bg-[#fdfaf0] border-[2.5px] border-[#1e293b] rounded-xl overflow-x-auto">
+                    <div class="flex items-center gap-2.5">
+                        <!-- Sol Satır Sayısı -->
+                        <div id="edge-rows" class="font-display font-bold text-xs sm:text-sm text-[#7e22ce] bg-[#f3e8ff] border-2 border-[#1e293b] px-2 py-1 rounded-lg whitespace-nowrap">
+                            5 satır
+                        </div>
+                        <div class="flex flex-col items-center gap-2">
+                            <!-- Üst Sütun Sayısı -->
+                            <div id="edge-cols" class="font-display font-bold text-xs sm:text-sm text-[#c2410c] bg-[#ffedd5] border-2 border-[#1e293b] px-3 py-0.5 rounded-lg whitespace-nowrap">
+                                8 sütun
+                            </div>
+                            <!-- Izgara -->
+                            <div id="target-grid" class="grid border-[3.5px] border-[#1e293b] bg-white shadow-[4px_4px_0_#1e293b]">
+                                <!-- JS ile oluşturulur -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Alt Alan: Ritmik Sayma & Formül Rozeti -->
+                <div class="min-h-[48px] bg-[#e0f2fe] border-[2.5px] border-[#1e293b] rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+                    <div id="rhythm-text" class="text-sm sm:text-base font-bold text-[#1e293b] flex flex-wrap items-center gap-1.5">
+                        <span class="text-slate-400">Şerit ekleyerek başla</span>
+                    </div>
+
+                    <!-- Tamamlanınca çıkan sade formül rozeti -->
+                    <div id="formula-pill" class="hidden font-display font-bold text-base sm:text-lg px-4 py-1 bg-[#fde047] border-[2.5px] border-[#1e293b] rounded-full shadow-[2px_2px_0_#1e293b] animate-pop">
+                        5 × 8 = 40 birimkare
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script>
+        /* =====================================================================
+           DURUM (STATE)
+        ===================================================================== */
+        let rows = 5;
+        let cols = 8;
+        let mode = 'col';          // 'col' (Sütunlarla) veya 'row' (Satırlarla)
+        let builtCount = 0;        // Şerit oluşturucudaki dolu kare sayısı
+        let isReady = false;       // Şerit hedef uzunluğa ulaşıp kilitlendi mi?
+        let placed = [];           // Yerleştirilen sütun veya satır indeksleri
+
+        const colColors = ['#d8b4fe', '#c084fc', '#e9d5ff', '#a855f7'];
+        const rowColors = ['#fdba74', '#fb923c', '#fed7aa', '#f97316'];
+
+        // Tone.js ses sentezi
+        let synth = null;
+        function ensureAudio() {
+            try {
+                if (!synth && window.Tone) synth = new Tone.PolySynth(Tone.Synth).toDestination();
+                if (window.Tone && Tone.context.state !== 'running') Tone.start();
+            } catch (e) {}
+        }
+        function playTone(note, dur = '16n') {
+            try {
+                ensureAudio();
+                if (synth) synth.triggerAttackRelease(note, dur);
+            } catch (e) {}
+        }
+
+        /* =====================================================================
+           BAŞLATMA & KONTROLLER
+        ===================================================================== */
+        window.onload = function () {
+            renderAll();
+            setupPointerDrag();
+        };
+
+        function getTargetLen() {
+            return mode === 'col' ? rows : cols;
+        }
+
+        function getStripLimit() {
+            return mode === 'col' ? cols : rows;
+        }
+
+        function setMode(newMode) {
+            if (mode === newMode) return;
+            playTone('E5', '32n');
+            mode = newMode;
+            resetAll();
+        }
+
+        function setDimensions(r, c) {
+            playTone('G4', '32n');
+            rows = r;
+            cols = c;
+            document.querySelectorAll('#dim-buttons button').forEach(btn => {
+                btn.style.backgroundColor = btn.dataset.dim === `${r}x${c}` ? '#93c5fd' : '#ffffff';
+            });
+            resetAll();
+        }
+
+        function resetAll() {
+            builtCount = 0;
+            isReady = false;
+            placed = [];
+            document.getElementById('formula-pill').classList.add('hidden');
+            renderAll();
+        }
+
+        /* =====================================================================
+           ŞERİT OLUŞTURMA (Tıkla / + Butonu)
+        ===================================================================== */
+        function addUnit() {
+            if (isReady) return;
+            const target = getTargetLen();
+            if (builtCount >= target) return;
+            builtCount++;
+            checkStripReady();
+            renderBuilder();
+        }
+
+        function removeUnit() {
+            if (builtCount === 0) return;
+            playTone('D4', '32n');
+            builtCount--;
+            isReady = false;
+            renderBuilder();
+        }
+
+        function checkStripReady() {
+            const target = getTargetLen();
+            if (builtCount === target) {
+                isReady = true;
+                playTone(['C5', 'E5', 'G5'], '8n');
+            } else {
+                playTone('G4', '32n');
+            }
+        }
+
+        /* =====================================================================
+           ARAYÜZ ÇİZİMİ (RENDER)
+        ===================================================================== */
+        function renderAll() {
+            // Mod buton renkleri
+            document.getElementById('btn-mode-col').style.backgroundColor = mode === 'col' ? '#d8b4fe' : '#ffffff';
+            document.getElementById('btn-mode-row').style.backgroundColor = mode === 'row' ? '#fb923c' : '#ffffff';
+
+            // Kenar etiketleri
+            document.getElementById('edge-rows').textContent = `${rows} satır`;
+            document.getElementById('edge-cols').textContent = `${cols} sütun`;
+
+            renderBuilder();
+            renderGrid();
+            renderRhythm();
+        }
+
+        function renderBuilder() {
+            const target = getTargetLen();
+            const container = document.getElementById('strip-container');
+            const badge = document.getElementById('builder-badge');
+            const readyPill = document.getElementById('ready-pill');
+            const btnAdd = document.getElementById('btn-add-unit');
+            const btnRem = document.getElementById('btn-remove-unit');
+            const btnQuick = document.getElementById('btn-quick-place');
+
+            badge.textContent = `${builtCount} / ${target}`;
+            container.innerHTML = '';
+
+            // Yön & Hazır olma görünümü
+            const baseDir = mode === 'col' ? 'flex-col' : 'flex-row';
+            container.className = `flex items-center justify-center gap-1 p-1.5 rounded-xl transition-all ${baseDir}`;
+
+            if (isReady) {
+                container.classList.add(mode === 'col' ? 'strip-ready-col' : 'strip-ready-row');
+                container.style.border = '3px solid #1e293b';
+                container.style.backgroundColor = mode === 'col' ? '#d8b4fe' : '#fb923c';
+                readyPill.classList.remove('hidden');
+                btnAdd.classList.add('hidden');
+                btnRem.classList.add('hidden');
+                btnQuick.classList.remove('hidden');
+                btnQuick.disabled = placed.length >= getStripLimit();
+            } else {
+                container.style.border = 'none';
+                container.style.backgroundColor = 'transparent';
+                readyPill.classList.add('hidden');
+                btnAdd.classList.remove('hidden');
+                btnRem.classList.remove('hidden');
+                btnQuick.classList.add('hidden');
+                btnRem.disabled = builtCount === 0;
+            }
+
+            // Kare boyutları (ekrana sığacak şekilde)
+            const sizeClass = target >= 7 ? 'w-8 h-8 text-xs' : 'w-10 h-10 text-sm';
+
+            for (let i = 0; i < target; i++) {
+                const slot = document.createElement('div');
+                const isFilled = i < builtCount;
+                slot.className = `${sizeClass} unit-slot ${isFilled ? 'unit-filled' : ''}`;
+
+                if (isFilled) {
+                    slot.style.backgroundColor = isReady ? '#ffffff' : (mode === 'col' ? '#e9d5ff' : '#fed7aa');
+                    slot.textContent = i + 1;
+                } else {
+                    slot.textContent = '+';
+                }
+
+                // Tıklanabilir birim kare yuvası
+                slot.addEventListener('click', () => {
+                    if (isReady) return;
+                    if (!isFilled) addUnit();
+                });
+
+                container.appendChild(slot);
+            }
+        }
+
+        function renderGrid() {
+            const grid = document.getElementById('target-grid');
+            grid.innerHTML = '';
+
+            // Dinamik responsive hücre boyutu
+            const maxDim = Math.max(rows, cols);
+            const cellPx = Math.max(32, Math.min(54, Math.floor(380 / maxDim)));
+            grid.style.gridTemplateColumns = `repeat(${cols}, ${cellPx}px)`;
+            grid.style.gridTemplateRows = `repeat(${rows}, ${cellPx}px)`;
+
+            const palette = mode === 'col' ? colColors : rowColors;
+
+            for (let r = 0; r < rows; r++) {
+                for (let c = 0; c < cols; c++) {
+                    const cell = document.createElement('div');
+                    cell.dataset.row = r;
+                    cell.dataset.col = c;
+                    cell.className = 'border border-[#94a3b8]/60 flex items-center justify-center font-display font-bold text-xs sm:text-sm transition-colors';
+
+                    const filled = mode === 'col' ? placed.includes(c) : placed.includes(r);
+                    if (filled) {
+                        const orderIdx = mode === 'col' ? placed.indexOf(c) : placed.indexOf(r);
+                        cell.style.backgroundColor = palette[orderIdx % palette.length];
+                        cell.style.borderColor = '#1e293b';
+                        cell.style.borderWidth = '2px';
+                        cell.classList.add('animate-pop');
+                        cell.textContent = mode === 'col'
+                            ? (orderIdx * rows + r + 1)
+                            : (orderIdx * cols + c + 1);
+                    } else {
+                        cell.style.backgroundColor = 'rgba(220, 252, 231, 0.32)';
+                    }
+                    grid.appendChild(cell);
+                }
+            }
+        }
+
+        function renderRhythm() {
+            const stripSize = getTargetLen();
+            const currentArea = placed.length * stripSize;
+            const totalArea = rows * cols;
+
+            document.getElementById('area-badge').textContent = `${currentArea} birimkare`;
+
+            const rhythmEl = document.getElementById('rhythm-text');
+            if (placed.length === 0) {
+                rhythmEl.innerHTML = '<span class="text-slate-400">Şerit ekleyerek başla</span>';
+                return;
+            }
+
+            const sumStr = Array(placed.length).fill(stripSize).join(' + ');
+            rhythmEl.innerHTML = `<span>${sumStr} =</span> <span class="px-2 py-0.5 bg-white border-2 border-[#1e293b] rounded-lg">${currentArea}</span>`;
+
+            if (currentArea === totalArea) {
+                const formula = document.getElementById('formula-pill');
+                formula.textContent = `${rows} × ${cols} = ${totalArea} birimkare`;
+                formula.classList.remove('hidden');
+            }
+        }
+
+        /* =====================================================================
+           POINTER EVENTS İLE SÜRÜKLE-BIRAK (Fare + Dokunmatik / Akıllı Tahta)
+        ===================================================================== */
+        let isDragging = false;
+        let ghostEl = null;
+        let hoverIdx = null;
+
+        function setupPointerDrag() {
+            const strip = document.getElementById('strip-container');
+
+            strip.addEventListener('pointerdown', (e) => {
+                if (!isReady || placed.length >= getStripLimit()) return;
+                e.preventDefault();
+                isDragging = true;
+                ensureAudio();
+
+                ghostEl = strip.cloneNode(true);
+                ghostEl.classList.add('drag-ghost');
+                ghostEl.classList.remove('strip-ready-col', 'strip-ready-row');
+                ghostEl.style.width = `${strip.offsetWidth}px`;
+                ghostEl.style.height = `${strip.offsetHeight}px`;
+                document.body.appendChild(ghostEl);
+                moveGhost(e.clientX, e.clientY);
+
+                strip.setPointerCapture(e.pointerId);
+            });
+
+            window.addEventListener('pointermove', (e) => {
+                if (!isDragging || !ghostEl) return;
+                moveGhost(e.clientX, e.clientY);
+                updateHighlight(e.clientX, e.clientY);
+            });
+
+            window.addEventListener('pointerup', () => {
+                if (!isDragging) return;
+                isDragging = false;
+                if (ghostEl) {
+                    ghostEl.remove();
+                    ghostEl = null;
+                }
+                clearHighlights();
+                if (hoverIdx !== null) {
+                    placeStrip(hoverIdx);
+                    hoverIdx = null;
+                }
+            });
+        }
+
+        function moveGhost(x, y) {
+            if (!ghostEl) return;
+            ghostEl.style.left = `${x - ghostEl.offsetWidth / 2}px`;
+            ghostEl.style.top = `${y - ghostEl.offsetHeight / 2}px`;
+        }
+
+        function clearHighlights() {
+            document.querySelectorAll('.slot-highlight-col, .slot-highlight-row')
+                .forEach(el => el.classList.remove('slot-highlight-col', 'slot-highlight-row'));
+        }
+
+        function updateHighlight(x, y) {
+            clearHighlights();
+            hoverIdx = null;
+            const grid = document.getElementById('target-grid');
+            const rect = grid.getBoundingClientRect();
+
+            // Manyetik yakalama toleransı
+            if (x < rect.left - 24 || x > rect.right + 24 || y < rect.top - 24 || y > rect.bottom + 24) return;
+
+            if (mode === 'col') {
+                const relX = Math.max(0, Math.min(rect.width - 1, x - rect.left));
+                const idx = Math.floor((relX / rect.width) * cols);
+                if (!placed.includes(idx)) {
+                    hoverIdx = idx;
+                    grid.querySelectorAll(`[data-col="${idx}"]`).forEach(c => c.classList.add('slot-highlight-col'));
+                }
+            } else {
+                const relY = Math.max(0, Math.min(rect.height - 1, y - rect.top));
+                const idx = Math.floor((relY / rect.height) * rows);
+                if (!placed.includes(idx)) {
+                    hoverIdx = idx;
+                    grid.querySelectorAll(`[data-row="${idx}"]`).forEach(c => c.classList.add('slot-highlight-row'));
+                }
+            }
+        }
+
+        function placeStrip(idx) {
+            if (placed.includes(idx)) return;
+            placed.push(idx);
+            playTone('F5', '16n');
+            renderGrid();
+            renderRhythm();
+
+            if (placed.length >= getStripLimit()) {
+                document.getElementById('btn-quick-place').disabled = true;
+                playTone(['C5', 'E5', 'G5', 'C6'], '4n');
+                launchConfetti();
+            }
+        }
+
+        function quickPlace() {
+            if (!isReady) return;
+            const limit = getStripLimit();
+            for (let i = 0; i < limit; i++) {
+                if (!placed.includes(i)) {
+                    placeStrip(i);
+                    return;
+                }
+            }
+        }
+
+        /* =====================================================================
+           KONFETİ EFEKTİ
+        ===================================================================== */
+        function launchConfetti() {
+            const colors = ['#86efac', '#fde047', '#d8b4fe', '#fb923c', '#93c5fd'];
+            for (let i = 0; i < 40; i++) {
+                const c = document.createElement('div');
+                c.className = 'confetti';
+                c.style.left = `${Math.random() * 100}vw`;
+                c.style.top = `-20px`;
+                c.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+                c.style.animationDuration = `${1.6 + Math.random() * 1.4}s`;
+                c.style.animationDelay = `${Math.random() * 0.35}s`;
+                document.body.appendChild(c);
+                setTimeout(() => c.remove(), 3500);
+            }
+        }
+    </script>
+</body>
+</html>
